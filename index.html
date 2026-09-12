@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MARE AUX SONGES — A Dodo's Year</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#101a17;--bone:#e9e4d4;--dim:#6f8577;--leaf:#6fa08a;--warn:#c2452d;--gold:#c9a227}
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden}
+  body{background:var(--ink);color:var(--bone);font-family:'Inter',sans-serif}
+  #scene{position:fixed;inset:0}
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity 1s}
+  #hud.on{opacity:1}
+  #season{position:absolute;top:1.4rem;left:50%;transform:translateX(-50%);text-align:center}
+  #season .s{font-family:'Fraunces',serif;font-size:1.35rem;letter-spacing:.08em}
+  #season .y{font-size:.6rem;letter-spacing:.3em;text-transform:uppercase;color:var(--dim);margin-top:.2rem}
+  #meters{position:absolute;top:1.4rem;left:1.6rem;width:11rem}
+  .m{margin-bottom:.7rem}
+  .m .l{font-size:.58rem;letter-spacing:.24em;text-transform:uppercase;color:var(--dim);display:flex;justify-content:space-between}
+  .m .bar{height:5px;background:rgba(233,228,212,.12);margin-top:.25rem}
+  .m .bar i{display:block;height:100%;transition:width .4s}
+  #flock{position:absolute;top:1.4rem;right:1.6rem;text-align:right}
+  #flock .n{font-family:'Fraunces',serif;font-size:1.35rem;color:var(--leaf)}
+  #flock .l{font-size:.58rem;letter-spacing:.26em;text-transform:uppercase;color:var(--dim)}
+  #toast{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);font-family:'Fraunces',serif;
+    font-style:italic;font-size:1.4rem;color:var(--gold);opacity:0;transition:opacity .4s;text-shadow:0 2px 14px rgba(0,0,0,.9);text-align:center}
+  #hint{position:absolute;bottom:1.4rem;left:50%;transform:translateX(-50%);font-size:.62rem;letter-spacing:.26em;text-transform:uppercase;color:var(--dim)}
+  .overlay{position:fixed;inset:0;background:rgba(9,15,13,.93);z-index:30;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:2rem}
+  .overlay.hidden{display:none}
+  .ovtitle{font-family:'Fraunces',serif;font-size:clamp(2rem,6vw,3.8rem);font-weight:600;letter-spacing:.05em}
+  .ovtitle span{color:var(--leaf)}
+  .ovsub{color:var(--dim);font-size:.66rem;letter-spacing:.3em;text-transform:uppercase;margin:1rem 0 2rem}
+  .ovbody{max-width:33rem;color:#a9b5a4;font-size:.85rem;line-height:1.85;margin-bottom:2.2rem;font-weight:300}
+  .ovbody em{color:var(--bone);font-style:normal}
+  button{background:transparent;border:1px solid #3a4a40;color:var(--bone);padding:.9rem 2.6rem;font-size:.7rem;
+    letter-spacing:.3em;text-transform:uppercase;cursor:pointer;font-family:'Inter',sans-serif;transition:all .25s}
+  button:hover{border-color:var(--leaf);color:var(--leaf)}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="hud">
+  <div id="season"><div class="s" id="sname">The Rains</div><div class="y" id="sday">Mauritius · day 1</div></div>
+  <div id="meters">
+    <div class="m"><div class="l"><span>Hunger</span><span id="hv"></span></div><div class="bar"><i id="hbar" style="background:var(--gold)"></i></div></div>
+    <div class="m"><div class="l"><span>Thirst</span><span id="tv"></span></div><div class="bar"><i id="tbar" style="background:#7e97ba"></i></div></div>
+    <div class="m"><div class="l"><span>Stamina</span><span id="sv"></span></div><div class="bar"><i id="sbar" style="background:var(--leaf)"></i></div></div>
+    <div class="m"><div class="l"><span>Tameness</span><span id="tvv"></span></div><div class="bar"><i id="ttbar" style="background:var(--warn)"></i></div></div>
+  </div>
+  <div id="flock"><div class="n" id="fn">7</div><div class="l">dodos on the island</div></div>
+  <div id="toast"></div>
+  <div id="hint">WASD waddle · shift scurry · E eat / drink / tend nest · swim to the rocks · guard the nest at night</div>
+</div>
+<div class="overlay" id="title">
+  <div class="ovtitle">MARE AUX <span>SONGES</span></div>
+  <div class="ovsub">A dodo's year · Mauritius, before the end</div>
+  <div class="ovbody">You are a dodo on Mauritius in the last good years. The island feeds you — until the season turns:
+    fruit thins, the spring runs low in <em>the Long Dry</em>, and the whole flock must move.
+    Sailors land with pigs and rats. The rats come for your nest at night, and the sailors come for you.
+    Every time you let a sailor close, your <em>tameness</em> grows — and tame dodos make easy dinners.
+    Raise your chicks. Keep your distance. Survive the year.</div>
+  <button id="startbtn">Step onto the beach</button>
+</div>
+<div class="overlay hidden" id="end"><div class="ovtitle" id="endt"></div><div class="ovsub" id="ends"></div>
+  <button onclick="location.reload()">Live the year again</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+const QA=new URLSearchParams(location.search).has('qa');
+// ---------- island ----------
+const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('scene'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87a8b8);
+scene.fog=new THREE.Fog(0x87a8b8,45,130);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,300);
+scene.add(new THREE.HemisphereLight(0x9db8c8,0x1c2a1a,.85));
+const sun=new THREE.DirectionalLight(0xffe8c0,1.0);sun.position.set(25,40,10);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-50;sun.shadow.camera.right=50;sun.shadow.camera.top=50;sun.shadow.camera.bottom=-50;
+scene.add(sun);
+// heightfield island
+const IS_R=34;
+function height(x,z){
+  const d=Math.hypot(x,z);
+  if(d>IS_R)return -2.5;
+  const base=Math.cos(d/IS_R*Math.PI/2)*3.2;
+  const hills=Math.sin(x*.15)*Math.cos(z*.13)*1.1+Math.sin(x*.4+z*.3)*.35;
+  return Math.max(0,base+hills*(d<IS_R*.7?1:.3));
+}
+(function(){
+  const geo=new THREE.PlaneGeometry(160,160,90,90);
+  const pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i);
+    pos.setZ(i,height(x,-y));}
+  geo.computeVertexNormals();
+  const cv=document.createElement('canvas');cv.width=cv.height=256;const cx=cv.getContext('2d');
+  cx.fillStyle='#3d5a33';cx.fillRect(0,0,256,256);
+  for(let i=0;i<3000;i++){const g=Math.random();
+    cx.fillStyle=`rgba(${40+g*40|0},${70+g*50|0},${30+g*30|0},.35)`;
+    cx.fillRect(Math.random()*256,Math.random()*256,2,2);}
+  const tex=new THREE.CanvasTexture(cv);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(10,10);
+  const land=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tex,roughness:1}));
+  land.rotation.x=-Math.PI/2;land.receiveShadow=true;scene.add(land);
+  // beach ring
+  const beach=new THREE.Mesh(new THREE.RingGeometry(IS_R-3,IS_R+6,48),
+    new THREE.MeshStandardMaterial({color:0xa8946a,roughness:1}));
+  beach.rotation.x=-Math.PI/2;beach.position.y=.12;scene.add(beach);
+  // sea
+  const sea=new THREE.Mesh(new THREE.PlaneGeometry(400,400),
+    new THREE.MeshStandardMaterial({color:0x1d4a56,roughness:.3,metalness:.2,transparent:true,opacity:.92}));
+  sea.rotation.x=-Math.PI/2;sea.position.y=-1.2;scene.add(sea);
+  sea.name='sea';
+})();
+// offshore rocks (swim targets)
+const rocks=[];
+[[46,-18],[52,14],[-48,26]].forEach(([x,z])=>{
+  const r=new THREE.Mesh(new THREE.ConeGeometry(3.5,5,7),new THREE.MeshStandardMaterial({color:0x4a4a48,roughness:.95}));
+  r.position.set(x,.5,z);r.castShadow=true;scene.add(r);rocks.push([x,z]);
+  // eggs? no — rock has fruiting shrubs (reward)
+  const bush=new THREE.Mesh(new THREE.SphereGeometry(1.4,8,6),new THREE.MeshStandardMaterial({color:0x6fa08a,roughness:1}));
+  bush.position.set(x,3.4,z);scene.add(bush);});
+// palm / fruit trees
+const trees=[];
+function tree(x,z,fruitful){
+  const g=new THREE.Group();
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,4.5,6),new THREE.MeshStandardMaterial({color:0x5a4630,roughness:1}));
+  trunk.position.y=2.25;trunk.castShadow=true;g.add(trunk);
+  for(let i=0;i<6;i++){const leaf=new THREE.Mesh(new THREE.ConeGeometry(.5,3.6,4),
+    new THREE.MeshStandardMaterial({color:0x3d6a3a,roughness:1}));
+    leaf.position.y=4.7;leaf.rotation.z=.7;leaf.rotation.y=i*Math.PI/3;g.add(leaf);}
+  if(fruitful){for(let i=0;i<5;i++){const f=new THREE.Mesh(new THREE.SphereGeometry(.28,8,6),
+      new THREE.MeshStandardMaterial({color:0xc9a227,roughness:.6}));
+      f.position.set((Math.random()-.5)*1.6,4.2+Math.random()*.5,(Math.random()-.5)*1.6);f.name='fruit';g.add(f);}}
+  g.position.set(x,height(x,z),z);scene.add(g);trees.push(g);return g;}
+for(let i=0;i<42;i++){const a=Math.random()*Math.PI*2,r=6+Math.random()*(IS_R-10);
+  tree(Math.cos(a)*r,Math.sin(a)*r,true);}
+for(let i=0;i<26;i++){const a=Math.random()*Math.PI*2,r=Math.random()*(IS_R-8);
+  tree(Math.cos(a)*r,Math.sin(a)*r,false);}
+// spring
+const spring=new THREE.Mesh(new THREE.CircleGeometry(2.6,20),new THREE.MeshBasicMaterial({color:0x7ec8dd}));
+spring.rotation.x=-Math.PI/2;spring.position.set(-12,height(-12,8)+.15,8);scene.add(spring);
+// nest
+const nestPos=[10,-14];
+const nest=new THREE.Mesh(new THREE.TorusGeometry(1.1,.4,8,16),new THREE.MeshStandardMaterial({color:0x6b5638,roughness:1}));
+nest.rotation.x=-Math.PI/2;nest.position.set(nestPos[0],height(nestPos[0],nestPos[1])+.2,nestPos[1]);scene.add(nest);
+// ---------- dodo factory ----------
+function makeDodo(scale,tint){
+  const g=new THREE.Group();
+  const body=new THREE.MeshStandardMaterial({color:tint||0x8a7a68,roughness:1});
+  const dark=new THREE.MeshStandardMaterial({color:0x5a4f42,roughness:1});
+  const b=new THREE.Mesh(new THREE.SphereGeometry(.9,12,10),body);b.scale.set(1,.95,1.25);b.position.y=.95;b.castShadow=true;g.add(b);
+  const tail=new THREE.Mesh(new THREE.ConeGeometry(.35,.8,6),dark);tail.position.set(0,1.35,-1.05);tail.rotation.x=-.9;g.add(tail);
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.28,.4,.8,8),body);neck.position.set(0,1.7,.75);neck.rotation.x=.4;g.add(neck);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.42,10,8),body);head.position.set(0,2.1,1.05);g.add(head);
+  const beak=new THREE.Mesh(new THREE.ConeGeometry(.22,.9,8),new THREE.MeshStandardMaterial({color:0x3a3630,roughness:.7}));
+  beak.position.set(0,2.0,1.6);beak.rotation.x=Math.PI/2+.25;g.add(beak);
+  const beakTip=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),new THREE.MeshStandardMaterial({color:0x8c3b2e,roughness:.6}));
+  beakTip.position.set(0,2.13,1.95);g.add(beakTip);
+  [[-.5],[.5]].forEach(([sx])=>{const w=new THREE.Mesh(new THREE.SphereGeometry(.4,8,6),dark);
+    w.scale.set(.35,.7,.9);w.position.set(sx,.95,0);g.add(w);
+    const leg=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.5,6),new THREE.MeshStandardMaterial({color:0xb99a45}));
+    leg.position.set(sx*.55,.25,.1);g.add(leg);});
+  g.scale.setScalar(scale||1);
+  return g;
+}
+const player=makeDodo(1.15);scene.add(player);
+const flock=[];
+for(let i=0;i<6;i++){const d=makeDodo(.85+Math.random()*.3);
+  const a=Math.random()*Math.PI*2,r=5+Math.random()*18;
+  d.position.set(Math.cos(a)*r,0,Math.sin(a)*r);d.userData={a:Math.random()*6,wt:0,x:d.position.x,z:d.position.z};
+  scene.add(d);flock.push(d);}
+// sailors (raid party) + rats
+let sailors=[],rats=[];
+function spawnRaid(n){
+  const a=Math.random()*Math.PI*2;
+  for(let i=0;i<n;i++){
+    const s=new THREE.Group();
+    const body=new THREE.Mesh(new THREE.CylinderGeometry(.3,.38,1.2,8),new THREE.MeshStandardMaterial({color:0x5a3a2a,roughness:.9}));
+    body.position.y=1;body.castShadow=true;s.add(body);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.2,8,6),new THREE.MeshStandardMaterial({color:0xc9a884}));
+    head.position.y=1.85;s.add(head);
+    const x=Math.cos(a)*(IS_R+3),z=Math.sin(a)*(IS_R+3);
+    s.position.set(x,0,z);s.userData={x:x,z:z,hasDodo:false};
+    scene.add(s);sailors.push(s);}
+  toast('A boat. Sailors wade ashore.');
+}
+function spawnRats(n){
+  for(let i=0;i<n;i++){
+    const r=new THREE.Group();
+    const body=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),new THREE.MeshStandardMaterial({color:0x2a241e,roughness:1}));
+    body.scale.set(1,.7,1.5);body.position.y=.2;r.add(body);
+    const tail=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.7,4),new THREE.MeshStandardMaterial({color:0x4a3a32}));
+    tail.position.set(0,.2,-.45);tail.rotation.x=1.2;r.add(tail);
+    const a=Math.random()*Math.PI*2;
+    r.position.set(Math.cos(a)*IS_R,0,Math.sin(a)*IS_R);
+    r.userData={x:r.position.x,z:r.position.z};
+    scene.add(r);rats.push(r);}
+  toast('Rats in the dark — they smell the nest.');
+}
+// ---------- state ----------
+const P={x:0,z:26,yaw:Math.PI,hunger:80,thirst:80,stam:100,tame:10,day:1,dayT:0,swim:false,dead:false,chicks:0};
+let started=false,flockN=7,season=0,over=false;
+const SEASONS=['The Rains','The Fruitfall','The Long Dry','The Turning'];
+const keys={};
+addEventListener('keydown',e=>keys[e.code]=true);
+addEventListener('keyup',e=>keys[e.code]=false);
+document.getElementById('startbtn').addEventListener('click',()=>{started=true;
+  document.getElementById('title').classList.add('hidden');document.getElementById('hud').classList.add('on');});
+
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.style.opacity=1;
+  setTimeout(()=>el.style.opacity=0,2200);}
+function ui(){
+  document.getElementById('sname').textContent=SEASONS[season];
+  document.getElementById('sday').textContent='Mauritius · day '+P.day+(isNight()?' · night':'');
+  document.getElementById('hv').textContent=P.hunger|0;document.getElementById('hbar').style.width=P.hunger+'%';
+  document.getElementById('tv').textContent=P.thirst|0;document.getElementById('tbar').style.width=P.thirst+'%';
+  document.getElementById('sv').textContent=P.stam|0;document.getElementById('sbar').style.width=P.stam+'%';
+  document.getElementById('tvv').textContent=P.tame|0;document.getElementById('ttbar').style.width=P.tame+'%';
+  document.getElementById('fn').textContent=flockN;
+}
+function isNight(){return (P.dayT%1)>.55;}
+function end(won,msg){over=true;
+  document.getElementById('endt').textContent=won?'A YEAR SURVIVED':'THE LAST OF US';
+  document.getElementById('ends').textContent=msg;
+  document.getElementById('end').classList.remove('hidden');}
+// interact
+addEventListener('keydown',e=>{
+  if(e.code!=='KeyE'||!started||over)return;
+  // eat: near tree with fruit
+  for(const t of trees){const d=Math.hypot(P.x-t.position.x,P.z-t.position.z);
+    if(d<2.6){const fruits=t.children.filter(c=>c.name==='fruit');
+      if(fruits.length){const f=fruits[0];t.remove(f);
+        P.hunger=Math.min(100,P.hunger+26);P.stam=Math.min(100,P.stam+8);
+        toast('A fallen-fruit feast.');ui();return;}
+      else{toast('Stripped bare. The season tells.');return;}}}
+  // drink at spring
+  const sd=Math.hypot(P.x-spring.position.x,P.z-spring.position.z);
+  if(sd<3.4){if(spring.visible){P.thirst=Math.min(100,P.thirst+40);toast('Sweet spring water.');ui();return;}
+    else{toast('The spring is stone and dust.');return;}}
+  // tend nest
+  const nd=Math.hypot(P.x-nestPos[0],P.z-nestPos[1]);
+  if(nd<3){P.stam=Math.min(100,P.stam+20);
+    if(rats.length){const r=rats.pop();scene.remove(r);toast('You scatter a rat from the nest.');}
+    else toast('You settle on the nest a while.');ui();return;}
+  // rock shrubs
+  for(const[rx,rz]of rocks){if(Math.hypot(P.x-rx,P.z-rz)<4){
+    P.hunger=Math.min(100,P.hunger+30);toast('Rock shrubs — worth the swim.');ui();return;}}
+});
+// ---------- loop ----------
+const clock=new THREE.Clock();
+let raidTimer=40,ratTimer=0;
+function step(){
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  if(started&&!over){
+    // day cycle: 90s per day
+    P.dayT+=dt/90;
+    if(P.dayT>=1){P.dayT=0;P.day++;
+      // season every 30 days; win at day 121
+      season=Math.min(3,Math.floor((P.day-1)/30));
+      if(P.day===60){spring.visible=false;toast('The Long Dry takes the spring.');}
+      if(P.day===91){spring.visible=true;toast('The spring seeps back.');}
+      // fruit scarcity in dry season
+      if(P.day%30===1){
+        trees.forEach(tr=>{const fr=tr.children.filter(c=>c.name==='fruit');
+          if(season===2){fr.slice(0,Math.ceil(fr.length*.7)).forEach(f=>tr.remove(f));}
+          else if(fr.length<5){const nf=makeDodo?null:null;
+            for(let i=fr.length;i<5;i++){const f=new THREE.Mesh(new THREE.SphereGeometry(.28,8,6),
+              new THREE.MeshStandardMaterial({color:0xc9a227,roughness:.6}));
+              f.position.set((Math.random()-.5)*1.6,4.2+Math.random()*.5,(Math.random()-.5)*1.6);f.name='fruit';tr.add(f);}}});}
+      // flock breeding
+      if(P.day%25===0&&flockN<20){flockN+=2;const d=makeDodo(.8);d.position.set(4,0,-6);
+        d.userData={a:Math.random()*6,wt:0,x:4,z:-6};scene.add(d);flock.push(d);P.chicks++;
+        toast('Chicks. The island goes on.');}
+      if(P.day>120){end(true,'Four seasons of fruit, drought, rats and ships — and the flock is '+(flockN)+' strong. You kept your wildness and your chicks. The year is yours.');}
+      ui();
+    }
+    const night=isNight();
+    sun.intensity=night?.15:1.0;sun.color.setHex(night?0x8aa4c8:0xffe8c0);
+    scene.background.setHex(night?0x070d14:0x87a8b8);scene.fog.color.setHex(night?0x070d14:0x87a8b8);
+    // movement
+    let f=0,s=0;
+    if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;
+    if(keys.KeyA||keys.ArrowLeft)s-=1;if(keys.KeyD||keys.ArrowRight)s+=1;
+    const d0=Math.hypot(P.x,P.z);
+    P.swim=d0>IS_R+1;
+    const run=(keys.ShiftLeft||keys.ShiftRight)&&P.stam>5&&!P.swim;
+    if(run)P.stam=Math.max(0,P.stam-dt*9);
+    let sp=P.swim?3.2:run?7:4;
+    if(P.swim){P.stam=Math.max(0,P.stam-dt*4);
+      if(P.stam<=0){P.hunger=Math.max(0,P.hunger-dt*8);}}
+    else P.stam=Math.min(100,P.stam+dt*6);
+    if(f||s){f/=Math.hypot(f,s);s/=Math.hypot(f,s);
+      const camYaw=cam.a;
+      const dx=(Math.sin(camYaw)*-f+Math.cos(camYaw)*-s)*sp*dt;
+      const dz=(Math.cos(camYaw)*-f-Math.sin(camYaw)*-s)*sp*dt;
+      P.x=Math.max(-70,Math.min(70,P.x+dx));
+      P.z=Math.max(-70,Math.min(70,P.z+dz));
+      P.yaw=Math.atan2(dx,dz);
+    }
+    const py=P.swim?-0.4:height(P.x,P.z);
+    player.position.set(P.x,py+Math.abs(Math.sin(t*8))*(f||s?.06:0),P.z);
+    player.rotation.y=P.yaw;
+    // camera
+    cam.tx=P.x+Math.sin(cam.a)*10;cam.tz=P.z+Math.cos(cam.a)*10;
+    camera.position.lerp(new THREE.Vector3(cam.tx,height(cam.tx,cam.tz)*0+6.5,cam.tz),.08);
+    camera.lookAt(P.x,1.6,P.z);
+    // hunger/thirst
+    const drain=night?.6:1;
+    P.hunger=Math.max(0,P.hunger-dt*.55*drain);
+    P.thirst=Math.max(0,P.thirst-dt*(season===2?1.15:.7)*drain);
+    if(P.hunger<=0||P.thirst<=0){P.stam=Math.max(0,P.stam-dt*6);
+      if(P.stam<=0){end(false,(P.hunger<=0?'Hunger':'Thirst')+' — on day '+P.day+', under a sky that does not care. The flock scatters into the brush.');}}
+    // sailors
+    raidTimer-=dt*(1+P.tame/40);
+    if(raidTimer<=0){raidTimer=55+Math.random()*30;
+      spawnRaid(1+Math.min(3,Math.floor(P.tame/25)));}
+    sailors.forEach(s=>{
+      const u=s.userData;
+      if(u.hasDodo){ // walk back to sea
+        const a=Math.atan2(u.x,u.z);u.x+=Math.sin(a)*2.2*dt;u.z+=Math.cos(a)*2.2*dt;
+        if(Math.hypot(u.x,u.z)>IS_R+8){scene.remove(s);sailors.splice(sailors.indexOf(s),1);
+          flockN=Math.max(0,flockN-1);ui();}
+      }else{
+        // hunt nearest dodo (player or flock)
+        let tx=P.x,tz=P.z,best=Math.hypot(P.x-u.x,P.z-u.z),isPlayer=true;
+        flock.forEach(d=>{const dd=Math.hypot(d.userData.x-u.x,d.userData.z-u.z);
+          if(dd<best){best=dd;tx=d.userData.x;tz=d.userData.z;isPlayer=false;}});
+        const sp2=1.6+P.tame/60;
+        const a=Math.atan2(tx-u.x,tz-u.z);
+        u.x+=Math.sin(a)*sp2*dt;u.z+=Math.cos(a)*sp2*dt;
+        if(best<1.2){
+          if(isPlayer){P.tame=Math.min(100,P.tame+14);
+            toast('Too close. It grabbed at you — you tore free, but it knows you now.');
+            u.hasDodo=false;
+            P.stam=Math.max(10,P.stam-20);
+            if(P.tame>=100){end(false,'Tame at last: you walked up to the men with the clubs yourself. Day '+P.day+'. The cookpot.');}
+          }else{ // catches a flock dodo
+            const victim=flock.find(d=>Math.hypot(d.userData.x-u.x,d.userData.z-u.z)<1.4);
+            if(victim){scene.remove(victim);flock.splice(flock.indexOf(victim),1);}
+            u.hasDodo=true;
+          }
+        }
+      }
+      s.position.set(u.x,height(u.x,u.z),u.z);
+      s.rotation.y=Math.atan2(u.x,u.z);
+    });
+    // rats at night
+    if(night){ratTimer-=dt;
+      if(ratTimer<=0){ratTimer=20;spawnRats(1+((Math.random()*2)|0));}}
+    rats.forEach(r=>{
+      const u=r.userData;
+      const a=Math.atan2(nestPos[0]-u.x,nestPos[1]-u.z);
+      u.x+=Math.sin(a)*2.6*dt;u.z+=Math.cos(a)*2.6*dt;
+      r.position.set(u.x,height(u.x,u.z)+.1,u.z);
+      const pd=Math.hypot(P.x-u.x,P.z-u.z);
+      if(pd<2){scene.remove(r);rats.splice(rats.indexOf(r),1);toast('You stomp a rat into the leaf litter.');}
+      else if(Math.hypot(u.x-nestPos[0],u.z-nestPos[1])<1.5){
+        scene.remove(r);rats.splice(rats.indexOf(r),1);
+        P.chicks=Math.max(0,P.chicks-1);
+        toast('A rat reaches the nest. A chick is gone.');ui();}
+    });
+    // tameness decay
+    P.tame=Math.max(0,P.tame-dt*.35);
+    // flock wander
+    flock.forEach(d=>{const u=d.userData;u.wt-=dt;
+      if(u.wt<=0){u.a+=(Math.random()-.5)*1.5;u.wt=1+Math.random()*3;}
+      u.x+=Math.sin(u.a)*.9*dt;u.z+=Math.cos(u.a)*.9*dt;
+      if(Math.hypot(u.x,u.z)>IS_R-2)u.a+=Math.PI;
+      d.position.set(u.x,height(u.x,u.z)+Math.abs(Math.sin(t*6+u.a*7))*.05,u.z);
+      d.rotation.y=u.a;});
+    ui();
+  }
+  renderer.render(scene,camera);
+  requestAnimationFrame(step);
+}
+const cam={a:2.6,tx:0,tz:0};
+addEventListener('mousedown',e=>{cam.drag=true;cam.lx=e.clientX;});
+addEventListener('mouseup',()=>cam.drag=false);
+addEventListener('mousemove',e=>{if(cam.drag){cam.a-=(e.clientX-cam.lx)*.005;cam.lx=e.clientX;}});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);});
+if(QA){started=true;document.getElementById('title').classList.add('hidden');document.getElementById('hud').classList.add('on');camera.position.set(P.x+Math.sin(cam.a)*10,6.5,P.z+Math.cos(cam.a)*10);camera.lookAt(P.x,1.6,P.z);}
+ui();step();
+})();
+</script>
+</body>
+</html>
